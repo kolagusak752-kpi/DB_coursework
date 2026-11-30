@@ -34,7 +34,6 @@ model encounter_participant {
 model game {
   id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   game_name    String         @unique @db.VarChar(30)
-  logo_url     String?
   game_account game_account[]
   tournament   tournament[]
 }
