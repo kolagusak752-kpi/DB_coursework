@@ -1,0 +1,38 @@
+services:
+    postgres:
+        image: postgres:17.5-alpine
+        restart: always
+        environment:
+            POSTGRES_DB: tournament_app
+            POSTGRES_USER: illyaDyadenchuk
+            POSTGRES_PASSWORD: illyaDyadenchuk123
+        ports:
+        - "5432:5432"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        networks:
+            - tournament-app
+    pgadmin:
+        image: dpage/pgadmin4:latest
+        restart: always
+        environment:
+            PGADMIN_DEFAULT_EMAIL: root@kpi.edu
+            PGADMIN_DEFAULT_PASSWORD: password123
+            PGADMIN_CONFIG_SERVER_MODE: 'False'
+        ports:
+            - "8080:80"
+        volumes:
+            - pgadmin_data:/var/lib/pgadmin
+        depends_on:
+            - postgres
+        networks:
+            - tournament-app
+volumes:
+    postgres_data: 
+        driver: local
+    pgadmin_data:
+        driver: local
+        
+networks:
+    tournament-app:
+        driver: bridge
