@@ -13,6 +13,18 @@ services:
             - postgres_data:/var/lib/postgresql/data
         networks:
             - tournament-app
+
+    db_test:
+        image: postgres:16-alpine
+        environment:
+            POSTGRES_USER: Kolya
+            POSTGRES_PASSWORD: Kolya123
+            POSTGRES_DB: test_db
+        ports:
+        - "5433:5432"
+        tmpfs:
+        - /var/lib/postgresql/data
+
     pgadmin:
         image: dpage/pgadmin4:latest
         restart: always
