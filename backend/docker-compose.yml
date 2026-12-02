@@ -1,7 +1,8 @@
 services:
     postgres:
         image: postgres:17.5-alpine
-        restart: always
+        container_name: coursework_postgres
+        restart: unless-stopped
         environment:
             POSTGRES_DB: tournament_app
             POSTGRES_USER: illyaDyadenchuk
@@ -27,6 +28,21 @@ services:
             - postgres
         networks:
             - tournament-app
+
+    app:
+        build: .
+        container_name: coursework_app
+        restart: unless-stopped
+        ports:
+        - "3000:3000"
+        environment:
+            PORT: 3000
+            DATABASE_URL: postgresql://illyaDyadenchuk:illyaDyadenchuk123@postgres:5432/coursework?schema=public
+        depends_on:
+        - postgres
+        networks:
+            - tournament-app
+
 volumes:
     postgres_data: 
         driver: local
