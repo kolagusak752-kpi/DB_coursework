@@ -13,6 +13,5 @@ export class UsersController {
   create(
     @Body() body: { nickname: string; email: string; hashed_password: string },
   ) {
-    return this.usersService.create(body);
   }
 }
