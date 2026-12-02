@@ -19,6 +19,7 @@ model encounter {
   tournament            tournament              @relation(fields: [tournament_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   encounter_participant encounter_participant[]
   match                 match[]
+  @@index([tournament_id, status])
 }
 
 model encounter_participant {
@@ -46,6 +47,7 @@ model game_account {
   user            user   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([user_id, game_id])
+  @@index([game_id])
 }
 
 model match {
@@ -69,7 +71,6 @@ model player_statistic {
   assists  Int?   @db.SmallInt
   match    match  @relation(fields: [match_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user     user   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
   @@id([match_id, user_id])
 }
 
@@ -94,6 +95,7 @@ model team_member {
   team             team               @relation(fields: [team_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user             user               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   team_member_role team_member_role[]
+  @@index([team_id, status])
 }
 
 model team_member_role {
@@ -123,6 +125,7 @@ model tournament {
   user                   user                     @relation(fields: [organizer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tournament_application tournament_application[]
   tournament_review tournament_review[]
+  @@index([organizer_id])
 }
 
 model tournament_application {
@@ -165,6 +168,7 @@ model user {
   tournament                    tournament[]
   tournament_application_member tournament_application_member[]
   tournament_review tournament_review[]
+  @@index([status])
 }
 
 model tournament_review {
@@ -177,6 +181,7 @@ model tournament_review {
   user user @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction )
   tournament tournament @relation(fields: [tournament_id], references: [id], onDelete: Cascade, onUpdate: NoAction )
   @@unique([user_id, tournament_id])
+  @@index([tournament_id])
 }
 
 enum encounter_status {
