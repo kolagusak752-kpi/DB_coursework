@@ -4,6 +4,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/user.dto';
 
 @Controller('users')
 export class UsersController {
@@ -11,7 +12,8 @@ export class UsersController {
 
   @Post("create")
   create(
-    @Body() body: { nickname: string; email: string; hashed_password: string },
+    @Body() body: CreateUserDto,
   ) {
+    return this.usersService.create(body)
   }
 }

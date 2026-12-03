@@ -1,17 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
+import { Prisma } from '../../generated/prisma/client'
 @Injectable()
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: { nickname: string; email: string; hashed_password: string }) {
+  async create(data: Prisma.userCreateInput) {
     return this.prisma.user.create({
-      data: {
-        nickname: dto.nickname,
-        email: dto.email,
-        hashed_password: dto.hashed_password,
-      },
+      data
     });
+  }
+  async findUserByEmail(email: string) {
+    return await this.prisma.user.findUnique({where: {email}})
+  }
+
+  async findUserByNick(nickname: string) {
+    return await this.prisma.user.findUnique({where: {nickname}})
   }
 }
