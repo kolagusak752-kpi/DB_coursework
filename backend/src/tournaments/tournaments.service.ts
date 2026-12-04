@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { TournamentsRepository } from './tournaments.repository';
 import { CreateTournamentApplicationDto } from './dto/application.dto';
+import { tournament_status } from '../../generated/prisma/client';
 
 @Injectable()
 export class TournamentsService {
@@ -16,8 +17,12 @@ export class TournamentsService {
       dto.tournament_id,
     );
 
-    if (!tournament) {
+    if (!tournament || tournament.status === tournament_status.deleted) {
       throw new NotFoundException('Турнір не знайдено');
+    }
+
+    if (tournament.status !== tournament_status.registration) {
+      throw new ConflictException('Реєстрацію на цей турнір закрито');
     }
 
     if (
@@ -39,10 +44,83 @@ export class TournamentsService {
       throw new ConflictException('Ця команда вже подала заявку на турнір');
     }
 
-    return await this.tournamentsRepository.createApplicationWithMembers(
-      dto.tournament_id,
-      dto.team_id,
-      dto.member_ids,
-    );
+    return this.tournamentsRepository.runInTransaction(async (tx) => {
+      const application = await this.tournamentsRepository.createApplication(
+        {
+          tournament_id: dto.tournament_id,
+          team_id: dto.team_id,
+        },
+        tx,
+      );
+
+      await this.tournamentsRepository.createApplicationMembers(
+        dto.member_ids.map((user_id) => ({
+          tournament_application_id: application.id,
+          user_id,
+        })),
+        tx,
+      );
+
+      return this.tournamentsRepository.findApplicationWithDetails(
+        application.id,
+        tx,
+      );
+    });
+  }
+
+  async approveApplication(tournamentId: string, applicationId: string) {
+    return this.tournamentsRepository.runInTransaction(async (tx) => {
+      const tournament =
+        await this.tournamentsRepository.findTournamentForUpdate(
+          tournamentId,
+          tx,
+        );
+
+      if (!tournament || tournament.status === tournament_status.deleted) {
+        throw new NotFoundException('Турнір не знайдено');
+      }
+
+      if (tournament.status !== tournament_status.registration) {
+        throw new ConflictException('Реєстрацію на цей турнір вже закрито');
+      }
+
+      const application =
+        await this.tournamentsRepository.findApplicationById(
+          applicationId,
+          tx,
+        );
+
+      if (!application || application.tournament_id !== tournamentId) {
+        throw new NotFoundException('Заявку на цей турнір не знайдено');
+      }
+
+      if (application.status === 'accepted') {
+        throw new ConflictException('Цю заявку вже схвалено');
+      }
+
+      const approvedCount =
+        await this.tournamentsRepository.countApprovedApplications(
+          tournamentId,
+          tx,
+        );
+
+      if (approvedCount >= tournament.max_teams) {
+        throw new ConflictException('Досягнуто максимальну кількість команд');
+      }
+
+      if (approvedCount + 1 >= tournament.max_teams) {
+        await this.tournamentsRepository.updateTournament(
+          tournamentId,
+          { status: "registration_ended" },
+          tx,
+        );
+      }
+
+      return this.tournamentsRepository.updateApplication(
+        applicationId,
+        { status: 'accepted' },
+        tx,
+      );
+    });
   }
 }
