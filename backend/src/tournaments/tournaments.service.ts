@@ -68,29 +68,14 @@ export class TournamentsService {
     });
   }
 
-  async approveApplication(tournamentId: string, applicationId: string) {
+  async approveApplication(applicationId: string) {
     return this.tournamentsRepository.runInTransaction(async (tx) => {
-      const tournament =
-        await this.tournamentsRepository.findTournamentForUpdate(
-          tournamentId,
-          tx,
-        );
-
-      if (!tournament || tournament.status === tournament_status.deleted) {
-        throw new NotFoundException('Турнір не знайдено');
-      }
-
-      if (tournament.status !== tournament_status.registration) {
-        throw new ConflictException('Реєстрацію на цей турнір вже закрито');
-      }
-
       const application =
         await this.tournamentsRepository.findApplicationById(
           applicationId,
           tx,
         );
-
-      if (!application || application.tournament_id !== tournamentId) {
+      if (!application) {
         throw new NotFoundException('Заявку на цей турнір не знайдено');
       }
 
@@ -98,19 +83,27 @@ export class TournamentsService {
         throw new ConflictException('Цю заявку вже схвалено');
       }
 
+      if (!application?.tournament_id || application.tournament_id === tournament_status.deleted) {
+        throw new NotFoundException('Турнір не знайдено');
+      }
+
+      if (application.tournament.status !== tournament_status.registration) {
+        throw new ConflictException('Реєстрацію на цей турнір вже закрито');
+      }
+
       const approvedCount =
         await this.tournamentsRepository.countApprovedApplications(
-          tournamentId,
+          application.tournament_id,
           tx,
         );
 
-      if (approvedCount >= tournament.max_teams) {
+      if (approvedCount >= application.tournament.max_teams) {
         throw new ConflictException('Досягнуто максимальну кількість команд');
       }
 
-      if (approvedCount + 1 >= tournament.max_teams) {
+      if (approvedCount + 1 >= application.tournament.max_teams) {
         await this.tournamentsRepository.updateTournament(
-          tournamentId,
+          application.tournament_id,
           { status: "registration_ended" },
           tx,
         );
@@ -121,6 +114,78 @@ export class TournamentsService {
         { status: 'accepted' },
         tx,
       );
+    });
+  }
+
+  async deleteTournament(tournamentId: string) {
+    const tournament =
+      await this.tournamentsRepository.findTournamentById(tournamentId);
+
+    if (!tournament) {
+      throw new NotFoundException('Турнір не знайдено');
+    }
+
+    if (tournament.status === tournament_status.ongoing) {
+      throw new ConflictException(
+        'Неможливо видалити турнір, який вже триває',
+      );
+    }
+
+    await this.tournamentsRepository.updateTournament(tournamentId, {
+      status: tournament_status.deleted,
+    });
+    return { message: 'Турнір успішно видалено' };
+}
+
+async withdrawApplication(applicationId: string) {
+    return this.tournamentsRepository.runInTransaction(async (tx) => {
+      const application =
+        await this.tournamentsRepository.findApplicationById(
+          applicationId,
+          tx,
+        );
+
+      if (!application) {
+        throw new NotFoundException('Заявку не знайдено');
+      }
+
+      const tournament =
+        await this.tournamentsRepository.findTournamentForUpdate(
+          application.tournament_id,
+          tx,
+        );
+
+      if (!tournament || tournament.status === tournament_status.deleted) {
+        throw new NotFoundException('Турнір не знайдено');
+      }
+
+      if (
+        tournament.status === tournament_status.ongoing ||
+        tournament.status === tournament_status.finished
+      ) {
+        throw new ConflictException(
+          'Неможливо відкликати заявку, якщо турнір вже триває або завершився',
+        );
+      }
+
+      await this.tournamentsRepository.deleteApplicationMembers(
+        applicationId,
+        tx,
+      );
+      await this.tournamentsRepository.deleteApplication(applicationId, tx);
+
+      if (
+        application.status === 'accepted' &&
+        tournament.status === tournament_status.registration_ended
+      ) {
+        await this.tournamentsRepository.updateTournament(
+          application.tournament_id,
+          { status: tournament_status.registration },
+          tx,
+        );
+      }
+
+      return { message: 'Заявку успішно видалено' };
     });
   }
 }

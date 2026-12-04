@@ -18,7 +18,10 @@ export class TournamentsRepository {
 
   async findTournamentById(id: string, tx?: Prisma.TransactionClient) {
     return this.getClient(tx).tournament.findUnique({
-      where: { id },
+      where: { 
+        id,
+        status: { not: tournament_status.deleted },
+      },
     });
   }
 
@@ -61,6 +64,9 @@ export class TournamentsRepository {
   ) {
     return this.getClient(tx).tournament_application.findUnique({
       where: { id: applicationId },
+      include: {
+        tournament: true
+      }
     });
   }
 
@@ -154,4 +160,22 @@ export class TournamentsRepository {
       },
     });
   }
+  async deleteApplicationMembers(
+    applicationId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    return this.getClient(tx).tournament_application_member.deleteMany({
+      where: { tournament_application_id: applicationId },
+    });
+  }
+
+  async deleteApplication(
+    applicationId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    return this.getClient(tx).tournament_application.delete({
+      where: { id: applicationId },
+    });
+  }
+
 }

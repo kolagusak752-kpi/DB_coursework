@@ -5,6 +5,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Delete
 } from '@nestjs/common';
 import { TournamentsService } from './tournaments.service';
 import { CreateTournamentApplicationDto } from './dto/application.dto';
@@ -18,14 +19,25 @@ export class TournamentsController {
     return this.tournamentsService.createApplication(dto);
   }
 
-  @Patch(':tournamentId/applications/:applicationId/approve')
+  @Delete('applications/:applicationId')
+  withdrawApplication(
+    @Param('applicationId', ParseUUIDPipe) applicationId: string,
+  ) {
+    return this.tournamentsService.withdrawApplication(applicationId);
+  }
+
+  @Patch('/applications/:applicationId/approve')
   approveApplication(
-    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Param('applicationId', ParseUUIDPipe) applicationId: string,
   ) {
     return this.tournamentsService.approveApplication(
-      tournamentId,
       applicationId,
     );
+  }
+  @Delete(':tournamentId')
+  deleteTournament(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+  ) {
+    return this.tournamentsService.deleteTournament(tournamentId);
   }
 }
