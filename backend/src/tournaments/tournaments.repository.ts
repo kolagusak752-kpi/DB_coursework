@@ -25,7 +25,7 @@ export class TournamentsRepository {
     team_id: string,
     member_ids: string[],
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    return await this.prisma.$transaction(async (tx) => {
       const application = await tx.tournament_application.create({
         data: {
           tournament_id,

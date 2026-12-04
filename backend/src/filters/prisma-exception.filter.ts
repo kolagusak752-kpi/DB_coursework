@@ -1,4 +1,3 @@
-// src/common/filters/prisma-exception.filter.ts
 import {
   ArgumentsHost,
   Catch,

@@ -216,6 +216,7 @@ enum tournament_participant_status {
 
 enum tournament_status {
   registration
+  registration_ended
   ongoing
   finished
   deleted

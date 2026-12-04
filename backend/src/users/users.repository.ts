@@ -7,7 +7,10 @@ export class UsersRepository {
 
   async create(data: Prisma.userCreateInput) {
     return this.prisma.user.create({
-      data
+      data,
+      omit : {
+        hashed_password: true
+      }
     });
   }
   async findUserByEmail(email: string) {
