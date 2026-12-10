@@ -5,6 +5,10 @@ import { Prisma } from '../../generated/prisma/client'
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private getClient(tx?: Prisma.TransactionClient) {
+    return tx ?? this.prisma;
+  }
+
   async create(data: Prisma.userCreateInput) {
     return this.prisma.user.create({
       data,
@@ -13,6 +17,13 @@ export class UsersRepository {
       }
     });
   }
+  async findUserById(userId: string, tx?: Prisma.TransactionClient) {
+    return this.getClient(tx).user.findUnique({
+      where: { id: userId },
+      select: { id: true, status: true },
+    });
+  }
+
   async findUserByEmail(email: string) {
     return await this.prisma.user.findUnique({where: {email}})
   }
