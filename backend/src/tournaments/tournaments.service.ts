@@ -83,11 +83,16 @@ export class TournamentsService {
         throw new ConflictException('Цю заявку вже схвалено');
       }
 
-      if (!application?.tournament_id || application.tournament_id === tournament_status.deleted) {
+      const tournament = await this.tournamentsRepository.findTournamentForUpdate(
+          application.tournament_id,
+          tx,
+        );
+
+      if (!tournament.id || tournament.status === tournament_status.deleted) {
         throw new NotFoundException('Турнір не знайдено');
       }
 
-      if (application.tournament.status !== tournament_status.registration) {
+      if (tournament.status !== tournament_status.registration) {
         throw new ConflictException('Реєстрацію на цей турнір вже закрито');
       }
 
@@ -97,11 +102,11 @@ export class TournamentsService {
           tx,
         );
 
-      if (approvedCount >= application.tournament.max_teams) {
+      if (approvedCount >= tournament.max_teams) {
         throw new ConflictException('Досягнуто максимальну кількість команд');
       }
 
-      if (approvedCount + 1 >= application.tournament.max_teams) {
+      if (approvedCount + 1 >= tournament.max_teams) {
         await this.tournamentsRepository.updateTournament(
           application.tournament_id,
           { status: "registration_ended" },
