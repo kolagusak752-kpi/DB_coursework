@@ -1,0 +1,16 @@
+{
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "testMatch": ["<rootDir>/tests/**/*.spec.ts"],
+  "transform": { "^.+\\.ts$": "ts-jest" },
+  "moduleNameMapper": {
+    "^src/(.*)$": "<rootDir>/src/$1",
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "globalSetup": "<rootDir>/tests/global-setup.ts",
+  "setupFiles": ["<rootDir>/tests/load-env.ts"],
+  "testTimeout": 20000,
+  "collectCoverageFrom": ["src/**/*.ts", "!src/main.ts", "!src/**/*.module.ts"],
+  "coverageDirectory": "<rootDir>/coverage"
+}
