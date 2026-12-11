@@ -1,4 +1,18 @@
-import {IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, min} from "class-validator"
+import {
+    IsDateString, 
+    IsInt, 
+    IsNumber, 
+    IsOptional, 
+    IsString, 
+    IsUUID, 
+    Length, 
+    Max, 
+    MaxLength,
+    Min, 
+    IsEnum} from "class-validator"
+import {Type} from "class-transformer"
+import { tournament_status } from '../../../generated/prisma/client';
+
 export class CreateTournamentDto {
     @IsUUID()
     game_id!: string
@@ -45,4 +59,28 @@ export class CreateTournamentDto {
     max_team_players!: number
 
 
+}
+
+
+export class GetTournamentsQueryDto {
+  @IsOptional()
+  @IsUUID()
+  game_id?: string;
+
+  @IsOptional()
+  @IsEnum(tournament_status)
+  status?: tournament_status;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit: number = 10;
 }
