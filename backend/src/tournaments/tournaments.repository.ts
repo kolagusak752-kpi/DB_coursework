@@ -318,8 +318,8 @@ async findManyTournaments(params: {
       )
       SELECT
         t.id AS tournament_id,
-        t.title,
-        g.name AS game_name,
+        t.name AS title,
+        g.game_name AS game_name,
         COUNT(a.id)::int AS accepted_teams,
         SUM(a.players)::int AS total_players,
         ROUND(AVG(a.players), 1)::float AS avg_roster,
@@ -333,9 +333,9 @@ async findManyTournaments(params: {
       JOIN "game" g ON g.id = t.game_id
       JOIN app_stats a ON a.tournament_id = t.id
       WHERE t.status != 'deleted'
-      GROUP BY t.id, t.title, g.id, g.name
+      GROUP BY t.id, t.name, g.id, g.game_name
       HAVING COUNT(a.id) >= 1
-      ORDER BY g.name ASC, rank_in_game ASC
+      ORDER BY g.game_name ASC, rank_in_game ASC
     `;
   }
 

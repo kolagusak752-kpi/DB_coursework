@@ -41,7 +41,7 @@ services:
         networks:
             - tournament-app
 
-    app:
+    tournament-app:
         build: .
         container_name: coursework_app
         restart: unless-stopped

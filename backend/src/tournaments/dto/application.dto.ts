@@ -17,7 +17,7 @@ export class CreateTournamentApplicationDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayUnique()
-  @IsUUID()
+  @IsUUID('all', { each: true })
   member_ids!: string[];
 }
 

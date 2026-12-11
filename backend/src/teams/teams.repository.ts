@@ -204,15 +204,11 @@ export class TeamsRepository {
   }
 
   findTeams(params: { search?: string; skip: number; take: number }) {
-    const where: Prisma.teamWhereInput = {
-      deleted_at: null,
-      ...(params.search && {
-        name: { contains: params.search, mode: 'insensitive' },
-      }),
-    };
+    const where: Prisma.teamWhereInput = { deleted_at: null };
+    if (params.search) {
+      where.name = { contains: params.search, mode: 'insensitive' };
+    }
 
-    // REPEATABLE READ: один снімок на обидва запити, тому total
-    // відповідає тим самим даним, з яких взята сторінка
     return this.prisma.$transaction(
       [
         this.prisma.team.findMany({
