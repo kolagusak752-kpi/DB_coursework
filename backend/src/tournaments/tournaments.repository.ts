@@ -178,4 +178,124 @@ export class TournamentsRepository {
     });
   }
 
+async findManyTournaments(params: {
+    game_id?: string;
+    status?: tournament_status;
+    skip: number;
+    take: number;
+  }) {
+    const where: Prisma.tournamentWhereInput = {
+      status: { not: tournament_status.deleted },
+    };
+
+    if (params.game_id) {
+      where.game_id = params.game_id;
+    }
+
+    if (params.status && params.status !== tournament_status.deleted) {
+      where.status = params.status;
+    }
+
+    const [items, total] = await this.prisma.$transaction(
+      [
+        this.prisma.tournament.findMany({
+          where,
+          skip: params.skip,
+          take: params.take,
+          orderBy: { start_at: 'desc' },
+          include: {
+            game: true,
+            _count: {
+              select: {
+                tournament_application: {
+                  where: { status: 'accepted' },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.tournament.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    return { items, total };
+  }
+
+  async findTournamentDetailsById(id: string) {
+    return this.prisma.tournament.findFirst({
+      where: {
+        id,
+        status: { not: tournament_status.deleted },
+      },
+      include: {
+        game: true,
+        tournament_application: {
+          include: {
+            team: true,
+            tournament_application_member: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    nickname: true,
+                    avatar_url: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async getTournamentsAnalytics() {
+    return this.prisma.$queryRaw<
+      Array<{
+        tournament_id: string;
+        title: string;
+        game_name: string;
+        accepted_teams: number;
+        total_players: number;
+        avg_roster: number;
+        min_roster: number;
+        max_roster: number;
+        rank_in_game: number;
+      }>
+    >`
+      WITH app_stats AS (
+        SELECT
+          ta.id,
+          ta.tournament_id,
+          COUNT(tam.user_id)::int AS players
+        FROM "tournament_application" ta
+        LEFT JOIN "tournament_application_member" tam
+          ON tam.tournament_application_id = ta.id
+        WHERE ta.status = 'accepted'
+        GROUP BY ta.id, ta.tournament_id
+      )
+      SELECT
+        t.id AS tournament_id,
+        t.title,
+        g.name AS game_name,
+        COUNT(a.id)::int AS accepted_teams,
+        SUM(a.players)::int AS total_players,
+        ROUND(AVG(a.players), 1)::float AS avg_roster,
+        MIN(a.players)::int AS min_roster,
+        MAX(a.players)::int AS max_roster,
+        DENSE_RANK() OVER (
+          PARTITION BY g.id
+          ORDER BY COUNT(a.id) DESC
+        )::int AS rank_in_game
+      FROM "tournament" t
+      JOIN "game" g ON g.id = t.game_id
+      JOIN app_stats a ON a.tournament_id = t.id
+      WHERE t.status != 'deleted'
+      GROUP BY t.id, t.title, g.id, g.name
+      HAVING COUNT(a.id) >= 1
+      ORDER BY g.name ASC, rank_in_game ASC
+    `;
+  }
+
 }
