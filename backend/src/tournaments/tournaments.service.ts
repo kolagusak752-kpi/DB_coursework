@@ -5,12 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { TournamentsRepository } from './tournaments.repository';
-import { CreateTournamentApplicationDto } from './dto/application.dto';
-import { tournament_status } from '../../generated/prisma/client';
+import { CreateTournamentApplicationDto, GetTournamentApplicationsQueryDto } from './dto/application.dto';
+import { GetTournamentsQueryDto } from './dto/tournament.dto';
+import { tournament_status, user_status } from '../../generated/prisma/client';
+import { UsersRepository } from 'src/users/users.repository';
 
 @Injectable()
 export class TournamentsService {
-  constructor(private readonly tournamentsRepository: TournamentsRepository) {}
+  constructor(private readonly tournamentsRepository: TournamentsRepository, private readonly usersRepository: UsersRepository) {}
 
   async createApplication(dto: CreateTournamentApplicationDto) {
     const tournament = await this.tournamentsRepository.findTournamentById(
@@ -42,6 +44,13 @@ export class TournamentsService {
 
     if (existingApplication) {
       throw new ConflictException('Ця команда вже подала заявку на турнір');
+    }
+
+    for(let i = 0; i < dto.member_ids.length; i++) {
+      const member = await this.usersRepository.findUserById(dto.member_ids[i])
+      if(!member || member.status !== user_status.active) {
+        throw new ConflictException('У заявку не можна додавати видалених або заблокованих корстувачів');
+      }
     }
 
     return this.tournamentsRepository.runInTransaction(async (tx) => {
@@ -88,7 +97,7 @@ export class TournamentsService {
           tx,
         );
 
-      if (!tournament.id || tournament.status === tournament_status.deleted) {
+      if (!tournament || tournament.status === tournament_status.deleted) {
         throw new NotFoundException('Турнір не знайдено');
       }
 
@@ -192,5 +201,60 @@ async withdrawApplication(applicationId: string) {
 
       return { message: 'Заявку успішно видалено' };
     });
+  }
+
+  async getTournaments(query: GetTournamentsQueryDto) {
+    const skip = (query.page - 1) * query.limit;
+
+    const { items, total } =
+      await this.tournamentsRepository.findManyTournaments({
+        game_id: query.game_id,
+        status: query.status,
+        skip,
+        take: query.limit,
+      });
+
+    return {
+      items, total, page: query.page
+    };
+  }
+
+  async getTournamentById(tournamentId: string) {
+    const tournament =
+      await this.tournamentsRepository.findTournamentDetailsById(tournamentId);
+
+    if (!tournament) {
+      throw new NotFoundException('Турнір не знайдено');
+    }
+
+    return tournament;
+  }
+
+  async getTournamentApplications(
+    tournamentId: string,
+    query: GetTournamentApplicationsQueryDto,
+  ) {
+    const tournament =
+      await this.tournamentsRepository.findTournamentById(tournamentId);
+
+    if (!tournament) {
+      throw new NotFoundException('Турнір не знайдено');
+    }
+
+    const skip = (query.page - 1) * query.limit;
+
+    const [items, total] = await this.tournamentsRepository.findTournamentApplications({
+      tournament_id: tournamentId,
+      status: query.status,
+      skip,
+      take: query.limit,
+    });
+    return {
+      items, total, page: query.page
+    }
+  }
+
+  async getAnalytics() {
+    return this.tournamentsRepository.getTournamentsAnalytics();
   }
 }
