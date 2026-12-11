@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma, tournament_status } from '../../generated/prisma/client';
+import { Prisma, tournament_status, tournament_participant_status } from '../../generated/prisma/client';
 
 @Injectable()
 export class TournamentsRepository {
@@ -220,6 +220,47 @@ async findManyTournaments(params: {
     );
 
     return { items, total };
+  }
+  async findTournamentApplications(params: {
+    tournament_id: string;
+    status?: tournament_participant_status;
+    skip: number;
+    take: number;
+  }) {
+    const where: Prisma.tournament_applicationWhereInput = {
+      tournament_id: params.tournament_id,
+    };
+
+    if (params.status) {
+      where.status = params.status;
+    }
+
+    return this.prisma.$transaction(
+      [
+        this.prisma.tournament_application.findMany({
+          where,
+          skip: params.skip,
+          take: params.take,
+          orderBy: { created_at: 'desc' },
+          include: {
+            team: true,
+            tournament_application_member: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    nickname: true,
+                    avatar_url: true,
+                  },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.tournament_application.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async findTournamentDetailsById(id: string) {
