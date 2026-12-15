@@ -6,9 +6,8 @@
 (наприклад, `${minApplications}`) Prisma передає в базу окремими параметрами,
 а не вклеює в текст запиту, тому SQL-ін'єкції тут неможливі.
 
-Обидва аналітичні запити покриті тестами з набором даних, для якого
-результат пораховано вручну: `tests/integration/teams/team-analytics.spec.ts`
-і `tests/integration/tournaments/tournament-analytics.spec.ts`.
+Три аналітичні запити покриті тестами з набором даних, для якого
+результат пораховано вручну: `tests/integration/teams/team-analytics.spec.ts`, `tests/integration/tournaments/tournament-analytics.spec.ts` і `tests/integration/encounters/encounter-analytics.spec.ts`.
 
 ---
 
@@ -190,6 +189,98 @@ ORDER BY g.game_name ASC, rank_in_game ASC;
 
 ---
 
+## Запит 3: Рейтинг гравців турніру за KDA
+
+**Автор:** Ілля
+**Де в коді:** `EncountersRepository.getTournamentPlayerLeaderboard`
+**Маршрут:** `GET /encounters/leaderboard/:tournamentId?minMatches=1`
+
+### Бізнес-питання
+
+Хто найкращі гравці конкретного турніру за індивідуальною результативністю?
+Скільки карт зіграв кожен гравець, скільки зробив вбивств, смертей, асистів і
+який у нього загальний KDA?
+
+Це формує таблицю MVP / лідерборд турніру й дозволяє відсіяти гравців, які
+зіграли замало карт.
+
+### SQL
+
+```sql
+WITH player_stats AS (
+  SELECT
+    u.id AS user_id,
+    u.nickname AS nickname,
+    t.name AS tournament_name,
+    COUNT(ps.match_id)::int AS matches_played,
+    COALESCE(SUM(ps.kills), 0)::int AS total_kills,
+    COALESCE(SUM(ps.deaths), 0)::int AS total_deaths,
+    COALESCE(SUM(ps.assists), 0)::int AS total_assists,
+    ROUND(
+      (COALESCE(SUM(ps.kills), 0) + COALESCE(SUM(ps.assists), 0))::numeric
+      / GREATEST(COALESCE(SUM(ps.deaths), 0), 1),
+      2
+    )::float AS kda
+  FROM "player_statistic" ps
+  JOIN "user" u ON u.id = ps.user_id
+  JOIN "match" m ON m.id = ps.match_id
+  JOIN "encounter" e ON e.id = m.encounter_id
+  JOIN "tournament" t ON t.id = e.tournament_id
+  WHERE t.id = \$1::uuid
+  GROUP BY u.id, u.nickname, t.name
+  HAVING COUNT(ps.match_id) >= \$2
+)
+SELECT
+  DENSE_RANK() OVER (ORDER BY kda DESC, total_kills DESC)::int AS rank,
+  user_id,
+  nickname,
+  tournament_name,
+  matches_played,
+  total_kills,
+  total_deaths,
+  total_assists,
+  kda
+FROM player_stats
+ORDER BY rank ASC, nickname ASC;
+```
+
+### Пояснення
+
+- **5 таблиць через JOIN:** статистика гравця → користувач → матч (карта) →
+  зустріч → турнір. Так збирається статистика конкретного гравця саме в межах
+  обраного турніру (`WHERE t.id = $1::uuid`).
+- **Агрегати `COUNT` і `SUM` + `COALESCE(..., 0)`:** поля `kills`, `deaths`,
+  `assists` у схемі nullable, тому `COALESCE` гарантує `0` замість `NULL` при
+  підсумовуванні.
+- **`GREATEST(COALESCE(SUM(ps.deaths), 0), 1)`** захищає від ділення на нуль:
+  якщо гравець завершив карти з 0 смертей, знаменник стає `1`, і KDA рахується
+  як `kills + assists` замість помилки ділення на нуль.
+- **`HAVING COUNT(ps.match_id) >= $2`** відсікає гравців, які зіграли менше
+  карт, ніж задано в `minMatches`. Стоїть у `HAVING`, бо фільтрує вже порахований
+  агрегат після `GROUP BY`.
+- **CTE `player_stats`** відокремлює підрахунок сум і KDA від ранжування, щоб
+  у зовнішньому запиті чисто застосувати віконну функцію.
+- **`DENSE_RANK() OVER (ORDER BY kda DESC, total_kills DESC)`** ранжує гравців
+  за KDA, а при рівному KDA — за загальною кількістю вбивств. Якщо обидва
+  показники рівні, гравці ділять місце без пропуску наступного (1, 2, 2, 3).
+- `::int` і `::float` приводять PostgreSQL `bigint`/`numeric` до звичайних чисел
+  JavaScript.
+
+### Приклад виводу
+
+| rank | user_id | nickname | tournament_name | matches_played | total_kills | total_deaths | total_assists | kda |
+|---|---|---|---|---|---|---|---|---|
+| 1 | a10f… | alice | Major | 2 | 15 | 0 | 5 | 20 |
+| 2 | b21c… | bob | Major | 2 | 20 | 2 | 10 | 15 |
+| 2 | c32d… | carol | Major | 2 | 20 | 2 | 10 | 15 |
+| 3 | d43e… | dave | Major | 2 | 7 | 4 | 2 | 2.25 |
+
+alice має 0 смертей — завдяки `GREATEST(..., 1)` її KDA пораховано без помилки.
+bob і carol мають однакові KDA та вбивства, тому ділять 2-ге місце, а dave
+отримує 3-тє.
+
+---
+
 ## Прості запити
 
 Ці вибірки зроблені через Prisma API. Нижче наведено SQL, який вони
@@ -270,3 +361,40 @@ LIMIT 10 OFFSET 0;
 ```
 
 Заявки разом з командою і заявленими гравцями, з фільтром за статусом.
+
+### Список зустрічей (Ілля)
+
+`GET /encounters?tournament_id=...&status=ongoing&stage=Final&sortBy=max_matches&sortOrder=desc&page=1&limit=10`
+
+```sql
+SELECT e.*
+FROM encounter e
+WHERE e.tournament_id = $1
+  AND e.status = $2
+  AND e.stage = $3
+ORDER BY e.max_matches DESC
+LIMIT 10 OFFSET 0;
+```
+
+Кілька необов'язкових фільтрів (айді, статус, етап), сортування
+за білим списком полів (етап, усього матчів, статус, айді), підтягування
+учасників і матчів, пагінація в транзакції.
+
+### Деталі зустрічі (Ілля)
+
+`GET /encounters/:id`
+
+```sql
+SELECT e.*, ep.*, ta.*, tm.*, m.*, ps.*
+FROM encounter e
+LEFT JOIN encounter_participant ep ON ep.encounter_id = e.id
+LEFT JOIN tournament_application ta ON ta.id = ep.tournament_application_id
+LEFT JOIN team tm ON tm.id = ta.team_id
+LEFT JOIN match m ON m.encounter_id = e.id
+LEFT JOIN player_statistic ps ON ps.match_id = m.id
+WHERE e.id = $1
+ORDER BY m.map_order ASC;
+```
+
+Повертає одну зустріч разом з учасниками (і командами) та зіграними картами зі
+статистикою гравців, відсортованими за map_order.
