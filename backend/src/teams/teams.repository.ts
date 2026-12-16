@@ -152,7 +152,6 @@ export class TeamsRepository {
     });
   }
 
-  // Турніри, на які команда подавала заявки і які ще не завершені
   async lockTeamTournaments(teamId: string, tx: Prisma.TransactionClient) {
     return tx.$queryRaw<Array<{ id: string; status: tournament_status }>>`
       SELECT t.id, t.status

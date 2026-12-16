@@ -15,7 +15,7 @@ services:
             - tournament-app
 
     db_test:
-        image: postgres:16-alpine
+        image: postgres:17.5-alpine
         environment:
             POSTGRES_USER: Kolya
             POSTGRES_PASSWORD: Kolya123
@@ -24,6 +24,8 @@ services:
         - "5433:5432"
         tmpfs:
         - /var/lib/postgresql/data
+        networks:
+        - tournament-app
 
     pgadmin:
         image: dpage/pgadmin4:latest
