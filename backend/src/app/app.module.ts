@@ -6,12 +6,11 @@ import { UsersModule } from 'src/users/users.module';
 import { EncountersModule } from 'src/encounters/encounters.module';
 import { TournamentsModule } from 'src/tournaments/tournaments.module';
 import { TeamsModule } from 'src/teams/teams.module';
-import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 
 @Module({
   imports: [PrismaModule, UsersModule, 
     EncountersModule, TournamentsModule, 
-    TeamsModule, SubscriptionsModule],
+    TeamsModule],
   controllers: [AppController],
   providers: [AppService],
 })
